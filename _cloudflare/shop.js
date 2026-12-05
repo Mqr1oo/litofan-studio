@@ -111,6 +111,7 @@ window.addEventListener("DOMContentLoaded", () => {
   function render() {
     frame=0; compose(); showCrop(); preview?.update(flat); syncView();
     $("preview-label").textContent = photos.length ? winterLooks[selectedModel()].name + " · Previzualizare" : "Exemplu de personalizare";
+    $("continue").hidden = step===4 || (step===2 && !ready());
     $("continue").disabled = busy || (step>=2 && (!ready() || loading));
     $("photo-button").disabled = !layout || photos.length>=photoLimits[layout][1] || loading;
     $("photo-button").textContent = layout==="portraits" ? "Adaugă portrete" : "Alege fotografia";
@@ -187,14 +188,18 @@ window.addEventListener("DOMContentLoaded", () => {
       $("photo-message").textContent=[...new Set(warnings)].join(" ");
     }
   }
-  document.querySelectorAll("input[name=photo-layout]").forEach(input=>input.addEventListener("change",()=>{
-    if (!input.checked) return;
-    layout=input.value;
-    $("photos").multiple=photoLimits[layout][1]>1;
+  const layouts=[...document.querySelectorAll("[data-photo-layout]")];
+  layouts.forEach(button=>button.addEventListener("click",()=>{
+    if (loading) return;
+    layout=button.dataset.photoLayout;
+    const maximum=photoLimits[layout][1];
+    $("photos").multiple=maximum>1;
     $("photo-editor").hidden=false;
-    $("photo-message").textContent=photos.length>photoLimits[layout][1]
+    for (const option of layouts) option.setAttribute("aria-pressed",String(option===button));
+    $("photo-message").textContent=photos.length>maximum
       ? "Păstrează o singură fotografie sau alege din nou mai multe portrete."
       : "";
+    if (photos.length<maximum) $("photos").click();
     invalidate();
   }));
   $("photo-button").addEventListener("click",()=> $("photos").click());

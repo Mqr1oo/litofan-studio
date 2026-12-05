@@ -16,7 +16,13 @@ function createTransport(config) {
     });
     const body = await reply.json().catch(() => ({}));
     if (!reply.ok) {
-      const error = Error(body.error_description || body.message || body.error || "Serviciul este temporar indisponibil.");
+      const messages = {
+        invalid_credentials:"Verifică e-mailul și parola.",
+        mfa_verification_failed:"Codul nu corespunde. Încearcă următorul cod din aplicație.",
+        mfa_challenge_expired:"Codul a expirat. Încearcă din nou.",
+        mfa_factor_name_conflict:"O configurare anterioară a rămas deschisă. Reîncarcă atelierul și încearcă din nou."
+      };
+      const error = Error(messages[body.error_code] || body.error_description || body.message || body.msg || body.error || "Serviciul este temporar indisponibil.");
       error.status = reply.status;
       throw error;
     }

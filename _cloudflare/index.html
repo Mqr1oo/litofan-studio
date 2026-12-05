@@ -43,12 +43,13 @@
         </section>
 
         <section data-step-panel="2" hidden>
-          <h2 tabindex="-1">Alege cum așezi fotografiile</h2>
+          <h2 tabindex="-1">Adaugă fotografiile</h2>
+          <p class="help photo-intro">Apasă pe o opțiune ca să alegi pozele de pe telefon.</p>
           <fieldset class="layouts">
-            <legend class="sr-only">Tipul fotografiilor</legend>
-            <label><input type="radio" name="photo-layout" value="landscape"><span><strong>O fotografie pe orizontală</strong><small>O imagine lată în jurul lămpii</small></span></label>
-            <label><input type="radio" name="photo-layout" value="portraits"><span><strong>Mai multe portrete</strong><small>Unește între două și patru poze</small></span></label>
-            <label><input type="radio" name="photo-layout" value="single"><span><strong>O singură fotografie</strong><small>Un portret se poate repeta în jurul lămpii</small></span></label>
+            <legend class="sr-only">Alege tipul fotografiilor</legend>
+            <button type="button" data-photo-layout="landscape" aria-pressed="false"><strong>O panoramă</strong><small>O poză pe orizontală</small></button>
+            <button type="button" data-photo-layout="portraits" aria-pressed="false"><strong>Mai multe portrete</strong><small>Unește între două și patru poze</small></button>
+            <button type="button" data-photo-layout="single" aria-pressed="false"><strong>O singură poză</strong><small>Portretul se repetă în jurul lămpii</small></button>
           </fieldset>
           <div id="photo-editor" hidden>
             <input class="sr-only" type="file" id="photos" accept="image/jpeg,image/png,image/webp">
