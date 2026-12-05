@@ -130,14 +130,14 @@ footer { color: var(--muted); padding-block: 13px 28px; font-size: .875rem; }
   --evergreen: #0e2048;
   --gold: #8eacff;
   min-height: 100svh;
-  background: radial-gradient(ellipse at 50% 18%, #1c3e83, #0d1d46 52%, #080f27);
+  background: radial-gradient(ellipse at 50% 14%, #142954, #0a162f 54%, #060c1c);
 }
 .quick-shop { width: min(590px, calc(100% - 32px)); padding-block: clamp(18px, 5vh, 60px); }
 .quick-shop .preview-card { position: static; border-radius: 22px; background: #112653; }
-.quick-shop .stage { min-height: clamp(310px, 60svh, 510px); background: radial-gradient(ellipse at 50% 55%, #294b85, #142959 65%, #0d1d42); }
+.quick-shop .stage { min-height: clamp(310px, 60svh, 510px); background: radial-gradient(ellipse at 50% 55%, #203761, #111e3c 65%, #0b152d); }
 .quick-actions { margin-top: 12px; }
-.quick-actions .primary { min-height: 52px; border-color: #5276e3; background: #254cb1; color: #fff; }
-.quick-actions .primary:not(:disabled):hover { background: #315dc9; }
+.quick-actions .primary { min-height: 52px; border-color: #435d9e; background: #233b7b; color: #fff; }
+.quick-actions .primary:not(:disabled):hover { background: #2e4a95; }
 .quick-shop .checkout #order-email { min-height: 48px; color: #fff; background: #112553; padding: 10px 13px; }
 .quick-shop #order-email::placeholder { color: #c2cdeb; }
 .quick-shop #turnstile:not(:empty) { margin-top: 8px; }
@@ -151,3 +151,12 @@ footer { color: var(--muted); padding-block: 13px 28px; font-size: .875rem; }
   .quick-shop .stage { min-height: clamp(280px, 53svh, 430px); }
   .quick-shop { width: calc(100% - 24px); }
 }
+
+.quick-crop { padding: 8px 11px; border: 1px solid var(--line); border-radius: 9px; background: #101d3c; }
+.quick-crop summary { min-height: 31px; cursor: pointer; color: var(--paper); }
+.quick-crop #crop-choices { display: flex; flex-wrap: wrap; gap: 5px; margin-block: 4px 10px; }
+.quick-crop #crop-choices button[aria-pressed=true] { border-color: #92aeff; }
+.quick-crop #crop-choices .secondary { color: var(--paper); background: #172a54; }
+.quick-crop #crop { margin: 0 auto; border-radius: 6px; border: 1px solid var(--line); }
+.quick-crop label { display: flex; gap: 9px; align-items: center; margin-top: 6px; color: var(--paper); font-size: .88rem; }
+.quick-crop input { flex: 1; accent-color: #8eacff; }

@@ -15,6 +15,7 @@
 <body class="quick-page">
   <main class="quick-shop" aria-label="Personalizează lampa">
     <div id="personalize">
+      <img id="demo-image" src="demo-cabin.jpg" alt="" hidden>
       <section class="preview-card" id="lamp-preview" aria-label="Previzualizarea lămpii aprinse">
         <div class="stage">
           <canvas id="lamp-view" tabindex="0" role="img" aria-label="Lampă aprinsă. Rotește prin tragere sau cu săgețile."></canvas>
@@ -26,6 +27,12 @@
         <button class="primary" type="button" id="photo-button">Încarcă pozele tale pentru personalizare</button>
         <p class="message" id="photo-message" role="status"></p>
       </div>
+      <details class="quick-actions quick-crop" id="photo-adjustment" hidden>
+        <summary>Încadrează pozele</summary>
+        <div id="crop-choices" hidden></div>
+        <canvas id="crop" width="370" height="140" tabindex="0" role="img" aria-label="Trage poza pentru încadrare sau folosește tastele săgeată."></canvas>
+        <label>Apropiere <input id="zoom" type="range" min="100" max="240" value="100"></label>
+      </details>
       <div class="quick-actions checkout" id="comanda" hidden>
         <form id="order-form">
           <fieldset id="order-fields">
