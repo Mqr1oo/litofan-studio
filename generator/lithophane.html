@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Transformă o fotografie în abajur litofan pentru imprimare 3D.">
+  <title>Litofan Studio</title>
+  <style>/* STUDIO_CSS */</style>
+</head>
+<body>
+  <header class="site-header frame">
+    <div class="brand">
+      <span class="mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" fill="none"><ellipse cx="16" cy="8" rx="8" ry="3"/><path d="M8 8v16c0 1.65 3.6 3 8 3s8-1.35 8-3V8M12 11v14m8-14v14"/></svg>
+      </span>
+      <span>Litofan<span class="brand-secondary"> Studio</span></span>
+    </div>
+    <span class="local"><span></span> Rulează local</span>
+  </header>
+
+  <main class="frame">
+    <div class="intro">
+      <h1>Generator de litofane</h1>
+      <p>Transformă o fotografie într-un abajur cilindric pentru imprimare 3D.</p>
+    </div>
+    <div class="workspace">
+      <section class="panel controls" aria-label="Setări abajur">
+        <h2>Fotografie</h2>
+        <input id="photo" class="sr-only" type="file" accept="image/*" tabindex="-1">
+        <button id="upload" class="upload" type="button">
+          <canvas id="thumb" width="72" height="72" hidden></canvas>
+          <span class="upload-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M12 16V4m-4 4 4-4 4 4M5 15v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4"/></svg>
+          </span>
+          <span class="upload-text">
+            <strong id="upload-title">Alege o fotografie</strong>
+            <span id="upload-detail">sau trage imaginea aici</span>
+          </span>
+        </button>
+        <p class="hint" id="photo-status">JPEG, PNG, WebP · poza rămâne pe dispozitiv.</p>
+        <p class="error" id="photo-error" role="alert" hidden></p>
+
+        <div class="quality">
+          <label for="resolution">Rezoluție STL</label>
+          <select id="resolution">
+            <option value="draft">Rapidă · 0,45 mm</option>
+            <option value="fine" selected>Fină · 0,30 mm</option>
+            <option value="extra">Extra · 0,23 mm</option>
+          </select>
+          <p class="hint" id="resolution-info"></p>
+        </div>
+        <div class="contrast">
+          <label for="contrast">Contrast</label>
+          <output id="contrast-value" for="contrast">100%</output>
+          <input id="contrast" type="range" min="50" max="200" value="100" step="5">
+        </div>
+
+        <fieldset class="wall-settings">
+          <legend>Grosimea peretelui</legend>
+          <div class="wall-slider">
+            <label for="wall-min">Minimă <small>zone luminoase</small></label>
+            <output id="wall-min-value" for="wall-min">0,9 mm</output>
+            <input id="wall-min" type="range" min="0.9" max="1.5" value="0.9" step="0.1">
+          </div>
+          <div class="wall-slider">
+            <label for="wall-max">Maximă <small>zone întunecate</small></label>
+            <output id="wall-max-value" for="wall-max">2,7 mm</output>
+            <input id="wall-max" type="range" min="1.8" max="4.0" value="2.7" step="0.1">
+          </div>
+          <p class="hint">Valori inițiale pentru duză de 0,4 mm.</p>
+        </fieldset>
+
+        <div class="exports">
+          <button class="primary" type="button" id="export" disabled>
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 4v11m-4-4 4 4 4-4M5 16v3a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3"/></svg>
+            <span id="export-label">Descarcă abajurul STL</span>
+          </button>
+          <p id="export-status" class="hint export-status" role="status" hidden></p>
+          <a class="secondary" id="base" download="baza-64mm.stl">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><ellipse cx="12" cy="12" rx="9" ry="4"/><ellipse cx="12" cy="12" rx="3" ry="1.4"/><path d="M3 12v4c0 2.2 4 4 9 4s9-1.8 9-4v-4"/></svg>
+            <span>Descarcă baza filetată</span><span class="bore">Ø64 mm</span>
+          </a>
+          <a class="secondary" id="cap" download="capac-superior.stl">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><ellipse cx="12" cy="8" rx="9" ry="3.5"/><path d="M3 8v4c0 1.9 4 3.5 9 3.5s9-1.6 9-3.5V8M5.5 14.4v2c0 1.7 2.9 3.1 6.5 3.1s6.5-1.4 6.5-3.1v-2"/></svg>
+            <span>Descarcă capacul filetat</span>
+          </a>
+          <p class="hint">Filet comun LS100 · pas 4,8 mm</p>
+        </div>
+      </section>
+
+      <section class="panel preview" aria-labelledby="preview-title">
+        <div class="preview-header">
+          <div><h2 id="preview-title">Previzualizare</h2><p id="preview-caption">Model demonstrativ</p></div>
+          <div class="preview-actions">
+            <button type="button" class="view-button" id="show-crop" aria-pressed="false" aria-controls="crop-panel">Încadrare</button>
+            <select id="preview-mode" aria-label="Mod previzualizare">
+              <option value="stl">STL real</option>
+              <option value="lamp">Lampă aprinsă</option>
+              <option value="photo">Culorile pozei</option>
+              <option value="off">Lampă stinsă</option>
+            </select>
+          </div>
+        </div>
+        <section id="crop-panel" class="crop-panel" hidden aria-label="Încadrează poza">
+          <div class="crop-toolbar">
+            <button type="button" class="view-button" id="fill-canvas">Umple 360°</button>
+            <div class="crop-zoom">
+              <label for="crop-zoom">Zoom</label>
+              <input id="crop-zoom" type="range" min="100" max="260" value="100">
+              <output id="crop-zoom-value" for="crop-zoom">100%</output>
+            </div>
+          </div>
+          <div class="crop-dimensions">
+            <canvas id="crop-image" width="1068" height="401" tabindex="0" aria-label="Decupaj desfășurat. Mută poza prin tragere sau cu săgețile." role="img"></canvas>
+            <span class="crop-width">320,4 mm</span><span class="crop-height">120 mm</span>
+          </div>
+          <p id="crop-help" class="hint">Trage imaginea pentru a muta decupajul.</p>
+          <p id="crop-detail" class="hint"></p>
+        </section>
+        <div id="stage" class="stage">
+          <div class="illumination"></div>
+          <canvas id="model" tabindex="0" aria-label="Abajur 3D. Rotește cu mouse-ul sau cu săgețile." role="img"></canvas>
+          <canvas id="flat" width="800" height="330" aria-label="Previzualizarea imaginii desfășurate" role="img" hidden></canvas>
+          <p id="model-status" class="model-status" role="status" hidden></p>
+        </div>
+        <div class="preview-footer">
+          <span id="rotate-hint">Trage pentru a roti</span>
+          <span class="measurement">Ø100 mm interior <span aria-hidden="true">·</span> 120 mm înălțime</span>
+        </div>
+        <div id="geometry-tools" class="geometry-tools">
+          <div class="geometry-toolbar">
+            <label for="view-part">Piesă</label>
+            <select id="view-part">
+              <option value="assembly">Ansamblu</option>
+              <option value="shade">Abajur</option>
+              <option value="cap">Capac</option>
+              <option value="base">Bază</option>
+            </select>
+            <button type="button" class="view-button" id="show-section" aria-pressed="false" aria-controls="section-fields">Analiză în secțiune</button>
+          </div>
+          <div id="section-fields" class="section-fields" hidden>
+            <div class="section-actions">
+              <label for="section-axis">Axă</label>
+              <select id="section-axis">
+                <option>X</option><option>Y</option><option>Z</option>
+              </select>
+              <button type="button" class="view-button" id="section-flip" aria-pressed="false">Inversează partea</button>
+            </div>
+            <div class="wall-slider">
+              <label for="section-position">Poziția planului</label>
+              <output id="section-value" for="section-position">0,0 mm</output>
+              <input id="section-position" type="range" min="-56" max="56" step="0.1" value="0">
+            </div>
+          </div>
+        </div>
+        <div id="filament" class="filament" hidden>
+          <div class="contrast">
+            <label for="transmission">Transmisie estimată la 1 mm</label>
+            <output id="transmission-value" for="transmission">45%</output>
+            <input id="transmission" type="range" min="15" max="85" value="45" step="1" aria-describedby="optical-hint">
+          </div>
+          <p id="optical-hint" class="hint">Estimare pentru filamentul iluminat din interior.</p>
+          <div class="tone-comparison" aria-label="Lumină transmisă estimată">
+            <div><i id="light-swatch" aria-hidden="true"></i><span id="light-reading">Zone luminoase</span></div>
+            <div><i id="dark-swatch" aria-hidden="true"></i><span id="dark-reading">Zone întunecate</span></div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+  <script>/* THREAD_PROFILE */</script>
+  <script>/* STL_WORKER */</script>
+  <script>/* VIEWER_JS */</script>
+  <script>/* STUDIO_JS */</script>
+  <script id="base-stl" type="text/plain">BASE_PAYLOAD</script>
+  <script id="cap-stl" type="text/plain">CAP_PAYLOAD</script>
+</body>
+</html>

@@ -1,0 +1,29 @@
+.shop-panel { margin-bottom: 18px; padding: 22px 24px; }
+.shop-panel h2 { margin-bottom: 8px; }
+.shop-panel > p:first-of-type { margin: 0 0 14px; color: var(--muted); }
+.shop-panel summary { font-weight: 650; cursor: pointer; }
+.shop-panel[open] summary { margin-bottom: 14px; }
+.shop-panel fieldset { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 10px 0 0; }
+.shop-panel form label { display: grid; gap: 5px; font-size: .9rem; }
+.shop-panel form .check { display: flex; align-items: center; gap: 8px; }
+.shop-panel input:not([type="checkbox"]), .shop-panel textarea {
+  width: 100%; padding: 8px 10px; color: var(--text); font: inherit; border: 1px solid #494043; border-radius: 7px; background: #222023;
+}
+.shop-wide { grid-column: 1 / -1; }
+.shop-main { width: fit-content; color: #221410; background: var(--accent); border-color: var(--accent); font-weight: 680; }
+.inline-form, .shop-actions { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; }
+.inline-form label { flex: 1 1 175px; }
+.shop-message { color: #ffc1af; margin: 12px 0 0; overflow-wrap: anywhere; }
+.shop-panel a { color: var(--accent); margin-right: 10px; }
+.shop-timeline, .order-list { padding: 0; margin: 12px 0 0; list-style: none; }
+.shop-timeline li { padding: 7px 10px; border-left: 1px solid #715044; }
+.shop-timeline time { color: var(--muted); margin-left: 8px; font-size: .875rem; }
+.order-list li { border-top: 1px solid var(--border); padding-block: 12px; overflow-wrap: anywhere; }
+.order-list h3, .order-list p { margin: 0 0 7px; }
+.order-list p { color: var(--muted); font-size: .9rem; }
+.order-preview { width: min(94vw, 630px); color: var(--text); background: #211f23; border: 1px solid var(--border); border-radius: 12px; padding: 15px; }
+.order-preview::backdrop { background: #0e0b0dcc; }
+.order-preview .shop-actions { justify-content: space-between; align-items: center; margin-bottom: 9px; }
+.order-preview h2 { margin: 0; }
+#production-model { width: 100%; height: min(65vh, 500px); touch-action: pan-y; border-radius: 7px; background: #333137; }
+@media (max-width: 500px) { .shop-panel fieldset { grid-template-columns: 1fr; } }
