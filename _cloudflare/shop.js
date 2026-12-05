@@ -66,6 +66,7 @@ window.addEventListener("DOMContentLoaded", () => {
 
   function syncView() {
     const lamp = mode !== "flat" && preview;
+    preview?.setLit(mode==="lamp");
     $("lamp-view").hidden = !lamp;
     flat.hidden = Boolean(lamp);
     $("preview-hint").textContent = mode==="base" && lamp ? "Orificiu de Ø64 mm" : lamp ? "Trage pentru rotire" : "Vedere desfășurată";
@@ -219,7 +220,7 @@ window.addEventListener("DOMContentLoaded", () => {
     if (next==="base" || mode==="base") preview?.viewBase(next==="base");
     mode=next; syncView();
   }));
-  if (!preview) document.querySelectorAll('[data-view="lamp"],[data-view="base"]').forEach(button=>{button.disabled=true;});
+  if (!preview) document.querySelectorAll('[data-view="lamp"],[data-view="off"],[data-view="base"]').forEach(button=>{button.disabled=true;});
 
   $("zoom").addEventListener("input",()=>{
     choice.zoom=Number($("zoom").value)/100; $("zoom-value").value=$("zoom").value+"%"; invalidate();

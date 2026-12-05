@@ -115,6 +115,8 @@ footer { color: var(--muted); padding-block: 13px 28px; font-size: .875rem; }
   .wizard-progress span { width: 19px; height: 19px; }
   .intro { padding-block: 24px 20px; }
   .stage { min-height: 330px; }
+  .view-switch { gap: 2px; padding-inline: 5px; }
+  .view-option { padding-inline: 7px; font-size: .83rem; }
   .form-grid { grid-template-columns: 1fr; gap: 0; }
 }
 

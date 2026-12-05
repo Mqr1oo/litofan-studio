@@ -1,9 +1,9 @@
 "use strict";
 
 const winterLooks = Object.freeze({
-  fulg: { name: "Fulg", trim: [0.26, 0.30, 0.30] },
-  brad: { name: "Brad", trim: [0.16, 0.31, 0.23] },
-  stea: { name: "Stea", trim: [0.44, 0.22, 0.17] }
+  fulg: { name: "Fulg" },
+  brad: { name: "Brad" },
+  stea: { name: "Stea" }
 });
 
 function winterDemo(canvas) {
@@ -99,7 +99,7 @@ function createWinterPreview(canvas) {
     varying mediump float vTone;
     varying mediump float vFace;
     uniform int surface;
-    uniform vec3 trim;
+    uniform bool lit;
     uniform sampler2D engraving;
     void main() {
       vec3 n=normalize(vNormal);
@@ -110,9 +110,9 @@ function createWinterPreview(canvas) {
         float distanceToRim=min(vLocal.z-10.0,130.0-vLocal.z);
         float depth=.9+1.8*(1.0-vTone)+1.2*(1.0-smoothstep(0.0,7.2,distanceToRim));
         float light=pow(.45,.46*depth/(.69+.31*vFace));
-        result=mix(vec3(.21,.135,.083),vec3(1.0,.925,.76),light)*(.85+.30*key+.12*fill);
+        result=lit ? mix(vec3(.21,.135,.083),vec3(1.0,.925,.76),light)*(.85+.30*key+.12*fill) : vec3(.73+.24*key+.07*fill);
       } else {
-        result=trim*(.48+.85*key+.24*fill);
+        result=vec3(.09)*(.48+.85*key+.24*fill);
         if (surface==2) {
           float carved=texture2D(engraving,vLocal.xy/84.0+.5).a;
           result*=1.0-.52*carved;
@@ -133,7 +133,7 @@ function createWinterPreview(canvas) {
   gl.linkProgram(program);
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);
-  const loc = Object.fromEntries(["projection","rotation","tilt","surface","trim","engraving"]
+  const loc = Object.fromEntries(["projection","rotation","tilt","surface","lit","engraving"]
     .map(name => [name, gl.getUniformLocation(program, name)]));
   const input = ["pos","normal","tone"].map(name => gl.getAttribLocation(program, name));
   gl.enable(gl.DEPTH_TEST);
@@ -222,7 +222,7 @@ function createWinterPreview(canvas) {
     diskIndices.push(0,1+i,1+(i+1)%144);
   }
   const top = geometry(diskVertices, diskIndices, 2);
-  let outer, current = "fulg", yaw = .1, tilt = .31, pending;
+  let outer, current = "fulg", yaw = .1, tilt = .31, lit = true, pending;
   stampArt(current);
 
   function render() {
@@ -237,7 +237,7 @@ function createWinterPreview(canvas) {
     gl.uniform2f(loc.projection,2*scale/w,2*scale/h);
     gl.uniform2f(loc.rotation,Math.cos(yaw),Math.sin(yaw));
     gl.uniform1f(loc.tilt,tilt);
-    gl.uniform3fv(loc.trim,winterLooks[current].trim);
+    gl.uniform1i(loc.lit,lit?1:0);
     for (const part of [base,opening,cap,top,outer]) {
       if (!part) continue;
       gl.bindBuffer(gl.ARRAY_BUFFER,part.buffer);
@@ -306,6 +306,7 @@ function createWinterPreview(canvas) {
   return {
     update,
     setModel(value) { current=value; stampArt(value); redraw(); },
+    setLit(active) { lit=active; redraw(); },
     viewBase(active) { tilt=active?-1.26:.31; redraw(); },
     focus(fraction) { yaw=Math.PI-2*Math.PI*fraction; tilt=.31; redraw(); }
   };
