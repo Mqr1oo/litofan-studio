@@ -213,6 +213,7 @@ function createWinterPreview(canvas) {
     return geometry(vertices, indices, 1);
   }
   const base = bands([[52.95,0],[54.1,2.1],[55.1,4.7],[54.95,6],[54.3,7.8],[52.93,10]]);
+  const opening = bands([[52.93,10],[32,10],[32,0],[52.95,0]]);
   const cap = bands([[54.8,130],[55.1,130.55],[55,131.4],[54.7,132.45],[54.1,134],[53.2,135.4]]);
   const diskVertices = [0,0,135.4,0,0,1,0], diskIndices = [];
   for (let i = 0; i < 144; i++) {
@@ -237,7 +238,7 @@ function createWinterPreview(canvas) {
     gl.uniform2f(loc.rotation,Math.cos(yaw),Math.sin(yaw));
     gl.uniform1f(loc.tilt,tilt);
     gl.uniform3fv(loc.trim,winterLooks[current].trim);
-    for (const part of [base,cap,top,outer]) {
+    for (const part of [base,opening,cap,top,outer]) {
       if (!part) continue;
       gl.bindBuffer(gl.ARRAY_BUFFER,part.buffer);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,part.index);
@@ -289,7 +290,7 @@ function createWinterPreview(canvas) {
   canvas.addEventListener("pointermove",event=>{
     if (event.pointerId!==drag?.id) return;
     yaw+=(event.clientX-drag.x)*.012;
-    tilt=Math.max(-.55,Math.min(1.4,tilt+(event.clientY-drag.y)*.009));
+    tilt=Math.max(-1.32,Math.min(1.4,tilt+(event.clientY-drag.y)*.009));
     drag.x=event.clientX; drag.y=event.clientY; redraw();
   });
   canvas.addEventListener("lostpointercapture",()=>{drag=undefined;});
@@ -297,7 +298,7 @@ function createWinterPreview(canvas) {
     if (event.key==="ArrowLeft") yaw-=.15;
     else if (event.key==="ArrowRight") yaw+=.15;
     else if (event.key==="ArrowUp") tilt=Math.min(1.4,tilt+.09);
-    else if (event.key==="ArrowDown") tilt=Math.max(-.55,tilt-.09);
+    else if (event.key==="ArrowDown") tilt=Math.max(-1.32,tilt-.09);
     else return;
     event.preventDefault(); redraw();
   });
@@ -305,6 +306,7 @@ function createWinterPreview(canvas) {
   return {
     update,
     setModel(value) { current=value; stampArt(value); redraw(); },
+    viewBase(active) { tilt=active?-1.26:.31; redraw(); },
     focus(fraction) { yaw=Math.PI-2*Math.PI*fraction; tilt=.31; redraw(); }
   };
 }
