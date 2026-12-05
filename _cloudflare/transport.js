@@ -1,0 +1,56 @@
+"use strict";
+
+function createTransport(config) {
+  if (!config?.supabaseUrl || !config?.publishableKey) return null;
+  const endpoint = new URL(config.supabaseUrl);
+  if (endpoint.protocol !== "https:" || !/^[a-z0-9]+\.supabase\.co$/.test(endpoint.hostname) ||
+      !/^sb_publishable_[a-zA-Z0-9_-]+$/.test(config.publishableKey)) throw Error("Configurația Supabase este invalidă.");
+  async function json(path, data, jwt = "", method = "POST") {
+    const headers = { apikey: config.publishableKey };
+    const hasBody = method === "POST" || method === "PUT";
+    if (hasBody) headers["Content-Type"] = "application/json";
+    if (jwt) headers.Authorization = "Bearer " + jwt;
+    const reply = await fetch(new URL(path, endpoint), {
+      method, headers, body: hasBody ? JSON.stringify(data || {}) : undefined,
+      cache: "no-store", credentials: "omit", redirect: "error", referrerPolicy: "no-referrer"
+    });
+    const body = await reply.json().catch(() => ({}));
+    if (!reply.ok) {
+      const error = Error(body.error_description || body.message || body.error || "Serviciul este temporar indisponibil.");
+      error.status = reply.status;
+      throw error;
+    }
+    return body;
+  }
+  function storage(value) {
+    const url = new URL(value);
+    if (url.origin !== endpoint.origin || !url.pathname.startsWith("/storage/v1/object/")) throw Error("Adresă de fișier invalidă.");
+    return url.href;
+  }
+  async function upload(value, blob, name) {
+    const form = new FormData();
+    form.append("cacheControl", "0");
+    form.append("", blob, name);
+    const reply = await fetch(storage(value), {
+      method: "PUT", headers: { apikey: config.publishableKey, "x-upsert": "false" }, body: form,
+      credentials: "omit", redirect: "error", referrerPolicy: "no-referrer"
+    });
+    if (!reply.ok) {
+      const body = await reply.json().catch(() => ({}));
+      if (reply.status === 409 || (reply.status === 400 && (body.statusCode === "409" || body.error === "Duplicate"))) return;
+      throw Error("Încărcarea a fost întreruptă. Poți relua trimiterea.");
+    }
+  }
+  async function download(value) {
+    const reply = await fetch(storage(value), {
+      cache: "no-store", credentials: "omit", redirect: "error", referrerPolicy: "no-referrer"
+    });
+    if (!reply.ok) throw Error("Fișierul nu este disponibil momentan.");
+    return reply;
+  }
+  return {
+    upload, storage, download,
+    api: (action, data, jwt) => json("/functions/v1/litofan-winter-orders", { action, ...data }, jwt),
+    auth: (path, data, jwt, method) => json("/auth/v1/" + path, data, jwt, method)
+  };
+}

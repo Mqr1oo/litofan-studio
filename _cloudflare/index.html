@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="description" content="Vezi cum arată fotografiile tale pe o lampă de Crăciun personalizată.">
+  <title>Litofan Studio · Colecția de Crăciun</title>
+  <link rel="stylesheet" href="shop.css">
+  <script defer src="config.js"></script>
+  <script defer src="transport.js"></script>
+  <script defer src="winter-preview.js"></script>
+  <script defer src="shop.js"></script>
+</head>
+<body>
+  <header class="site-bar">
+    <a class="brand" href="./" aria-label="Litofan Studio, acasă"><span class="brand-mark" aria-hidden="true">✦</span> Litofan Studio</a>
+    <a class="quiet-link" href="#urmarire">Urmărește comanda</a>
+  </header>
+  <main>
+    <section class="intro">
+      <p class="collection">Colecția de Crăciun</p>
+      <h1>Amintiri la lumina lămpii.</h1>
+      <p>Alege un model și vezi cum arată cu fotografiile tale, înainte de a trimite comanda.</p>
+    </section>
+
+    <div class="configurator">
+      <section class="preview-card" aria-label="Previzualizare lampă">
+        <div class="view-switch" aria-label="Vedere">
+          <button type="button" class="view-option" data-view="lamp" aria-pressed="true">Lampă aprinsă</button>
+          <button type="button" class="view-option" data-view="flat" aria-pressed="false">Fotografii</button>
+        </div>
+        <div class="stage">
+          <canvas id="lamp-view" tabindex="0" role="img" aria-label="Previzualizare 3D. Rotește prin tragere sau cu săgețile."></canvas>
+          <canvas id="flat-view" width="1068" height="401" role="img" aria-label="Fotografiile desfășurate pe lampă" hidden></canvas>
+        </div>
+        <div class="view-caption"><span id="preview-label">Exemplu de personalizare</span><span id="preview-hint">Trage pentru rotire</span></div>
+      </section>
+
+      <section class="editor" aria-label="Configurează lampa">
+        <fieldset>
+          <legend>Alege modelul</legend>
+          <div class="models">
+            <label><input type="radio" name="model" value="fulg" checked><span><b aria-hidden="true">❄</b>Fulg</span></label>
+            <label><input type="radio" name="model" value="brad"><span><b aria-hidden="true">▲</b>Brad</span></label>
+            <label><input type="radio" name="model" value="stea"><span><b aria-hidden="true">✦</b>Stea</span></label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Adaugă fotografiile</legend>
+          <p class="help">Alege o panoramă sau până la patru poze, inclusiv portrete.</p>
+          <input class="sr-only" type="file" id="photos" accept="image/jpeg,image/png,image/webp" multiple>
+          <button class="drop-button" type="button" id="photo-button"><span aria-hidden="true">＋</span> Alege pozele</button>
+          <p class="message" id="photo-message" role="status"></p>
+          <ol id="photo-list" class="photo-list" aria-label="Ordinea fotografiilor"></ol>
+          <div id="crop-controls" hidden>
+            <div class="crop-image-frame">
+              <canvas id="crop" width="380" height="142" tabindex="0" role="img" aria-label="Mută decupajul fotografiei selectate prin tragere sau cu săgețile."></canvas>
+            </div>
+            <p class="help">Selectează o poză și trage pentru încadrare. Folosește săgețile de lângă poză pentru ordine.</p>
+            <label class="zoom-row" for="zoom">Apropiere <input type="range" min="100" max="260" value="100" id="zoom"><output id="zoom-value">100%</output></label>
+          </div>
+        </fieldset>
+        <button type="button" class="primary" id="continue" disabled>Continuă la comandă</button>
+        <p class="help">Previzualizarea se face în browser. Trimiterea începe când confirmi comanda.</p>
+      </section>
+    </div>
+
+    <section class="flow-card" id="comanda" hidden>
+      <h2>Trimite comanda</h2>
+      <p id="order-selection"></p>
+      <form id="order-form">
+        <fieldset id="order-fields">
+          <div class="form-grid">
+            <label>Nume <input name="name" autocomplete="name" required minlength="2" maxlength="100"></label>
+            <label>E-mail <input name="email" type="email" autocomplete="email" required maxlength="254"></label>
+          </div>
+          <label>Detalii pentru producător <textarea name="notes" rows="3" maxlength="1000"></textarea></label>
+          <label class="check"><input name="originals" type="checkbox"> Include și fotografiile originale.</label>
+          <label class="check"><input name="consent" type="checkbox" required> Trimit imaginea compusă și datele de contact pentru producția lămpii.</label>
+          <div id="turnstile"></div>
+          <button type="submit" class="primary">Trimite comanda</button>
+        </fieldset>
+      </form>
+      <p class="message" id="order-message" role="status"></p>
+      <div id="order-result" hidden>
+        <a id="order-link">Vezi actualizările comenzii</a>
+        <button type="button" class="secondary" id="copy-link">Copiază linkul privat</button>
+      </div>
+    </section>
+
+    <section class="flow-card tracking" id="urmarire">
+      <h2>Urmărește comanda</h2>
+      <form id="tracking-form">
+        <label>Linkul privat primit la comandă <input name="link" type="url" required></label>
+        <button type="submit" class="secondary">Vezi statusul</button>
+      </form>
+      <p class="message" id="tracking-message" role="status"></p>
+      <ol id="tracking-events"></ol>
+    </section>
+  </main>
+  <footer>Litofan Studio</footer>
+</body>
+</html>

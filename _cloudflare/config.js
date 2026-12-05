@@ -1,0 +1,1 @@
+window.WINTER_CONFIG=Object.freeze({"supabaseUrl":"https://zobyognotlqxozxvmteq.supabase.co","publishableKey":"sb_publishable_QNRU-OknWWPNnb7NqNzm0Q_DBCIPmkw","turnstileSiteKey":"0x4AAAAAAGhp2NZYAPGnDO6P"});
