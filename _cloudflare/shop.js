@@ -1,7 +1,6 @@
 "use strict";
 
 const artworkWidth=1602, artworkHeight=602;
-const pngLimit=3*1024*1024;
 
 const winterStatuses = Object.freeze({
   received: "Primită", accepted: "Confirmată", printing: "În imprimare",
@@ -285,31 +284,6 @@ window.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  function encode(canvas,type,quality) {
-    return new Promise((resolve,reject)=>canvas.toBlob(blob=>{
-      if (blob?.type===type) resolve(blob);
-      else reject(Error("Fotografiile nu s-au putut pregăti pentru trimitere."));
-    },type,quality));
-  }
-  function resize(canvas,width,height) {
-    const target=document.createElement("canvas");
-    target.width=width;
-    target.height=height;
-    const context=target.getContext("2d",{alpha:false});
-    context.imageSmoothingQuality="high";
-    context.drawImage(canvas,0,0,width,height);
-    return target;
-  }
-  async function composeFile() {
-    const artwork=await encode(flat,"image/png");
-    return artwork.size<=pngLimit ? artwork : encode(resize(flat,1068,401),"image/png");
-  }
-  async function preparePhoto({image}) {
-    const photo=await encode(image,"image/jpeg",.92);
-    if(photo.size<=6*1024*1024) return photo;
-    return encode(resize(image,Math.max(1,Math.round(image.width*.75)),Math.max(1,Math.round(image.height*.75))),"image/jpeg",.85);
-  }
-
   $("order-form").addEventListener("input",()=>{if (!busy) pending=undefined;});
   $("order-form").addEventListener("submit",async event=>{
     event.preventDefault();
@@ -328,11 +302,10 @@ window.addEventListener("DOMContentLoaded", () => {
           frame=0;
           compose(photos);
         }
-        $("order-message").textContent="Pregătesc fotografiile…";
-        const [artwork, originals]=await Promise.all([composeFile(),Promise.all(photos.map(preparePhoto))]);
-        if (artwork.size>pngLimit || originals.reduce((total,file)=>total+file.size,0)>24*1024*1024) {
-          throw Error("Fotografiile depășesc limita de încărcare.");
-        }
+        $("order-message").textContent="Generez modelul pe dispozitivul tău…";
+        const data=context.getImageData(0,0,flat.width,flat.height);
+        const artwork=await exchangeMesh({pixels:data.data.buffer,width:data.width,height:data.height},
+          percent=>{$("order-message").textContent="Generez modelul · "+percent+"%";});
         if (!challenge) {
           $("order-message").textContent="Verific comanda…";
           await waitForChallenge();
@@ -340,19 +313,14 @@ window.addEventListener("DOMContentLoaded", () => {
         const token=[...crypto.getRandomValues(new Uint8Array(32))].map(byte=>byte.toString(16).padStart(2,"0")).join("");
         const request={id:crypto.randomUUID(),token,model,name:"Client",email,notes:"",
           photoCount:photos.length,artworkSize:artwork.size,
-          originals:originals.map(({type,size})=>({type,size})),challenge};
-        pending={request,artwork,originals};
+          originals:[],format:"stl_gzip",challenge};
+        pending={request,artwork};
       }
       $("order-message").textContent="Trimit comanda…";
-      const {request,artwork,originals}=pending;
+      const {request,artwork}=pending;
       const result=await transport.api("reserve",request);
       if (!result.submitted) {
-        const results=await Promise.allSettled([
-          transport.upload(result.artwork,artwork,"imagine-compusa.png"),
-          ...originals.map((blob,index)=>transport.upload(result.originals[index],blob,"fotografie-"+(index+1)+".jpg"))
-        ]);
-        const failed=results.find(result=>result.status==="rejected");
-        if(failed) throw failed.reason;
+        await transport.upload(result.artwork,artwork,"abajur.stl.gz");
         await transport.api("finalize",{id:request.id,token:request.token});
       }
       const link=$("order-link");

@@ -121,10 +121,15 @@ function createWinterPreview(canvas) {
         vec3 relief=normalize(n-clamp(side,-2.0,2.0)*vec3(-n.y,n.x,0.0)+vec3(0.0,0.0,clamp(down,-2.0,2.0)));
         float key=max(0.0,dot(relief,keyDir)), fill=max(0.0,dot(relief,fillDir));
         float facing=max(0.0,-n.y);
-        float transmission=exp(-1.26*depth/(.84+.16*facing));
-        float light=clamp((transmission-.065)/.253,0.0,1.0);
+        // Effective transmission for diffuse white PLA viewed under a warm LED.
+        float path=depth/(.86+.14*facing);
+        float scattered=.18*exp(-.50*path)+.82*exp(-1.45*path);
+        float sourceDistance=(vLocal.z-62.0)/90.0;
+        float illumination=1.0/(1.0+sourceDistance*sourceDistance);
+        float light=clamp((scattered-.158)/.248,0.0,1.0);
+        light=pow(light,.90);
         float rim=smoothstep(0.0,3.0,min(vLocal.z-10.0,130.0-vLocal.z));
-        result=lit ? mix(vec3(.30,.205,.135),vec3(1.0,.95,.81),light)*(.88+.12*key+.045*fill)*(.94+.06*rim)
+        result=lit ? mix(vec3(.30,.205,.135),vec3(1.0,.95,.81),light)*(.87+.09*key+.04*fill)*(.76+.24*illumination)*(.93+.07*rim)
                    : vec3(.90,.896,.88)*(.53+.45*key+.11*fill);
       } else {
         float key=max(0.0,dot(n,keyDir)), fill=max(0.0,dot(n,fillDir));

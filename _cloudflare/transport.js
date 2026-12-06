@@ -60,3 +60,19 @@ function createTransport(config) {
     auth: (path, data, jwt, method) => json("/auth/v1/" + path, data, jwt, method)
   };
 }
+
+function exchangeMesh(input,progress=()=>{}) {
+  return new Promise((resolve,reject)=>{
+    const worker=new Worker("mesh-transfer.js");
+    const fail=message=>{worker.terminate();reject(Error(message));};
+    worker.onmessage=({data})=>{
+      if(data.error) return fail(data.error);
+      if(!data.file&&!data.image) return progress(data.progress);
+      worker.terminate();
+      resolve(data.file||data.image);
+    };
+    worker.onerror=()=>fail("Modelul STL nu s-a putut pregăti. Încearcă din nou.");
+    try {worker.postMessage(input,input.pixels?[input.pixels]:[]);}
+    catch(error) {fail(error.message);}
+  });
+}
