@@ -19,7 +19,7 @@
       <section class="preview-card" id="lamp-preview" aria-label="Previzualizarea lămpii aprinse">
         <div class="stage">
           <canvas id="lamp-view" tabindex="0" role="img" aria-label="Lampă aprinsă. Rotește prin tragere sau cu săgețile."></canvas>
-          <canvas id="flat-view" width="1068" height="401" role="img" aria-label="Previzualizarea fotografiilor" hidden></canvas>
+          <canvas id="flat-view" width="1602" height="602" role="img" aria-label="Previzualizarea fotografiilor" hidden></canvas>
         </div>
       </section>
       <div class="quick-actions" id="upload">
@@ -30,7 +30,7 @@
       <details class="quick-actions quick-crop" id="photo-adjustment" hidden>
         <summary>Încadrează pozele</summary>
         <div id="crop-choices" hidden></div>
-        <canvas id="crop" width="370" height="140" tabindex="0" role="img" aria-label="Trage poza pentru încadrare sau folosește tastele săgeată."></canvas>
+        <canvas id="crop" width="740" height="280" tabindex="0" role="img" aria-label="Trage poza pentru încadrare sau folosește tastele săgeată."></canvas>
         <label>Apropiere <input id="zoom" type="range" min="100" max="240" value="100"></label>
       </details>
       <div class="quick-actions checkout" id="comanda" hidden>
@@ -38,9 +38,14 @@
           <fieldset id="order-fields">
             <label class="sr-only" for="order-email">E-mail</label>
             <input id="order-email" name="email" type="email" placeholder="E-mail" autocomplete="email" required maxlength="254">
+            <div class="photo-notice">
+              <label for="photo-permission"><input id="photo-permission" type="checkbox" required> Confirm că atelierul poate folosi pozele pentru comanda mea.</label>
+              <a href="confidentialitate.html" target="_blank" rel="noopener">Cum sunt folosite pozele</a>
+            </div>
             <div id="turnstile"></div>
             <button type="submit" class="primary">Trimite comanda</button>
           </fieldset>
+          <button type="button" class="secondary" id="replace-photos">Schimbă pozele</button>
         </form>
         <p class="message" id="order-message" role="status"></p>
         <a id="order-link" hidden>Urmărește comanda</a>
@@ -52,5 +57,6 @@
       <ol id="tracking-events"></ol>
     </section>
   </main>
+  <footer class="privacy-footer"><a href="confidentialitate.html" target="_blank" rel="noopener">Confidențialitate și cookie-uri</a></footer>
 </body>
 </html>

@@ -1,5 +1,8 @@
 "use strict";
 
+const artworkWidth=1602, artworkHeight=602;
+const pngLimit=3*1024*1024;
+
 const winterStatuses = Object.freeze({
   received: "Primită", accepted: "Confirmată", printing: "În imprimare",
   ready: "Gata", completed: "Finalizată", cancelled: "Anulată"
@@ -14,7 +17,7 @@ function winterCover(width, height, imageWidth, imageHeight, zoom, x, y) {
 function winterSlotCount(layout, photos) {
   if (layout !== "single" || photos.length !== 1) return Math.max(1, photos.length);
   const image = photos[0].image;
-  return Math.max(1, Math.min(4, Math.round(1068 * (image.naturalHeight||image.height) / (401 * (image.naturalWidth||image.width)))));
+  return Math.max(1, Math.min(4, Math.round(artworkWidth * (image.naturalHeight||image.height) / (artworkHeight * (image.naturalWidth||image.width)))));
 }
 
 function winterBlend(pixels, width, height, count) {
@@ -39,6 +42,13 @@ function winterBlend(pixels, width, height, count) {
 
 window.addEventListener("DOMContentLoaded", () => {
   const $ = id => document.getElementById(id);
+  // Remove the preference from the briefly published cookie dialog.
+  try {
+    const key="__Host-litofan-preferences";
+    if(location.protocol==="https:"&&document.cookie.split(/;s*/).includes(key+"=accepted")) {
+      document.cookie=key+"=; Path=/; Secure; SameSite=Lax; Max-Age=0";
+    }
+  } catch {}
   const flat = $("flat-view");
   const context = flat.getContext("2d",{willReadFrequently:true});
   const canvas = $("lamp-view");
@@ -76,6 +86,7 @@ window.addEventListener("DOMContentLoaded", () => {
       photo.zoom,photo.x,photo.y);
   }
   function compose(photos) {
+    context.imageSmoothingQuality="high";
     const count=slotCount(photos);
     context.fillStyle="#fff";
     context.fillRect(0,0,flat.width,flat.height);
@@ -99,8 +110,9 @@ window.addEventListener("DOMContentLoaded", () => {
   function showCrop() {
     const photo=photos[chosen];
     if(!photo) return;
-    const width=Math.round(370/slotCount(photos));
+    const width=Math.round(740/slotCount(photos));
     if(crop.width!==width) crop.width=width;
+    cropContext.imageSmoothingQuality="high";
     cropContext.fillStyle="#fff";
     cropContext.fillRect(0,0,crop.width,crop.height);
     cropContext.drawImage(photo.image,...cover(photo,crop.width,crop.height));
@@ -154,14 +166,16 @@ window.addEventListener("DOMContentLoaded", () => {
   });
 
   async function loadPhotos(files) {
-    if (!files.length || loading) return;
+    if (!files.length || loading || busy) return;
     if (files.length>4) {
-      $("photo-message").textContent="Alege cel mult patru fotografii.";
+      $(photos.length?"order-message":"photo-message").textContent="Alege cel mult patru fotografii.";
       return;
     }
     loading=true;
     $("photo-button").disabled=true;
     $("photo-message").textContent="";
+    $("replace-photos").disabled=true;
+    $("order-fields").disabled=true;
     const urls=[];
     const selected=[];
     try {
@@ -173,13 +187,20 @@ window.addEventListener("DOMContentLoaded", () => {
         try { await image.decode(); } catch { throw Error("Fotografia nu s-a putut deschide. Încearcă JPEG, PNG sau WebP."); }
         if (image.naturalWidth*image.naturalHeight>50000000) throw Error("Fotografia este prea mare. Alege o versiune mai mică.");
         const surface=document.createElement("canvas");
-        const scale=Math.min(1,2560/Math.max(image.naturalWidth,image.naturalHeight));
+        const scale=Math.min(1,3200/Math.max(image.naturalWidth,image.naturalHeight));
         surface.width=Math.max(1,Math.round(image.naturalWidth*scale));
         surface.height=Math.max(1,Math.round(image.naturalHeight*scale));
-        surface.getContext("2d").drawImage(image,0,0,surface.width,surface.height);
+        const photoContext=surface.getContext("2d",{alpha:false});
+        photoContext.fillStyle="#fff";
+        photoContext.fillRect(0,0,surface.width,surface.height);
+        photoContext.imageSmoothingQuality="high";
+        photoContext.drawImage(image,0,0,surface.width,surface.height);
         selected.push({image:surface,zoom:1,x:0,y:0});
       }
       photos=selected;
+      pending=undefined;
+      $("photo-permission").checked=false;
+      $("order-message").textContent="";
       compose(photos);
       $("crop-choices").replaceChildren(...photos.map((_,index)=>{
         const button=document.createElement("button");
@@ -195,21 +216,20 @@ window.addEventListener("DOMContentLoaded", () => {
       choosePhoto(0);
       $("upload").hidden=true;
       $("comanda").hidden=false;
-      if (transport && config.turnstileSiteKey) {
-        loadTurnstile().catch(error=>{$("order-message").textContent=error.message;});
-      } else {
-        $("order-fields").disabled=true;
-      }
+
     } catch (error) {
       $("photo-message").textContent=error.message;
+      if (photos.length) $("order-message").textContent=error.message;
     } finally {
       for (const url of urls) URL.revokeObjectURL(url);
       $("photo-button").disabled=false;
+      $("replace-photos").disabled=false;
+      $("order-fields").disabled=!transport||!config.turnstileSiteKey;
       loading=false;
     }
   }
 
-  $("photo-button").addEventListener("click",()=>$("photos").click());
+  for (const id of ["photo-button","replace-photos"]) $(id).addEventListener("click",()=>$("photos").click());
   $("photos").addEventListener("change",event=>{
     const files=[...event.target.files];
     event.target.value="";
@@ -265,39 +285,74 @@ window.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  function encode(canvas,type,quality) {
+    return new Promise((resolve,reject)=>canvas.toBlob(blob=>{
+      if (blob?.type===type) resolve(blob);
+      else reject(Error("Fotografiile nu s-au putut pregăti pentru trimitere."));
+    },type,quality));
+  }
+  function resize(canvas,width,height) {
+    const target=document.createElement("canvas");
+    target.width=width;
+    target.height=height;
+    const context=target.getContext("2d",{alpha:false});
+    context.imageSmoothingQuality="high";
+    context.drawImage(canvas,0,0,width,height);
+    return target;
+  }
+  async function composeFile() {
+    const artwork=await encode(flat,"image/png");
+    return artwork.size<=pngLimit ? artwork : encode(resize(flat,1068,401),"image/png");
+  }
+  async function preparePhoto({image}) {
+    const photo=await encode(image,"image/jpeg",.92);
+    if(photo.size<=6*1024*1024) return photo;
+    return encode(resize(image,Math.max(1,Math.round(image.width*.75)),Math.max(1,Math.round(image.height*.75))),"image/jpeg",.85);
+  }
+
   $("order-form").addEventListener("input",()=>{if (!busy) pending=undefined;});
   $("order-form").addEventListener("submit",async event=>{
     event.preventDefault();
-    if (busy || !transport || !photos.length) return;
+    if (busy || loading || !transport || !photos.length) return;
     const email=$("order-email").value;
     busy=true;
     const submit=event.currentTarget.querySelector('button[type="submit"]');
     submit.disabled=true;
     $("order-email").readOnly=true;
     $("photo-adjustment").inert=true;
+    $("replace-photos").disabled=true;
     try {
       if (!pending) {
-        if (!challenge) {
-          $("order-message").textContent="Verific comanda…";
-          await waitForChallenge();
-        }
         if(frame) {
           cancelAnimationFrame(frame);
           frame=0;
           compose(photos);
         }
-        const artwork=await new Promise(resolve=>flat.toBlob(resolve,"image/png"));
-        if (!artwork || artwork.size>3*1024*1024) throw Error("Imaginea compusă depășește limita de încărcare.");
+        $("order-message").textContent="Pregătesc fotografiile…";
+        const [artwork, originals]=await Promise.all([composeFile(),Promise.all(photos.map(preparePhoto))]);
+        if (artwork.size>pngLimit || originals.reduce((total,file)=>total+file.size,0)>24*1024*1024) {
+          throw Error("Fotografiile depășesc limita de încărcare.");
+        }
+        if (!challenge) {
+          $("order-message").textContent="Verific comanda…";
+          await waitForChallenge();
+        }
         const token=[...crypto.getRandomValues(new Uint8Array(32))].map(byte=>byte.toString(16).padStart(2,"0")).join("");
         const request={id:crypto.randomUUID(),token,model,name:"Client",email,notes:"",
-          photoCount:photos.length,artworkSize:artwork.size,originals:[],challenge};
-        pending={request,artwork};
+          photoCount:photos.length,artworkSize:artwork.size,
+          originals:originals.map(({type,size})=>({type,size})),challenge};
+        pending={request,artwork,originals};
       }
       $("order-message").textContent="Trimit comanda…";
-      const {request,artwork}=pending;
+      const {request,artwork,originals}=pending;
       const result=await transport.api("reserve",request);
       if (!result.submitted) {
-        await transport.upload(result.artwork,artwork,"imagine-compusa.png");
+        const results=await Promise.allSettled([
+          transport.upload(result.artwork,artwork,"imagine-compusa.png"),
+          ...originals.map((blob,index)=>transport.upload(result.originals[index],blob,"fotografie-"+(index+1)+".jpg"))
+        ]);
+        const failed=results.find(result=>result.status==="rejected");
+        if(failed) throw failed.reason;
         await transport.api("finalize",{id:request.id,token:request.token});
       }
       const link=$("order-link");
@@ -320,6 +375,7 @@ window.addEventListener("DOMContentLoaded", () => {
       submit.disabled=false;
       $("order-email").readOnly=false;
       $("photo-adjustment").inert=false;
+      $("replace-photos").disabled=false;
     }
   });
 

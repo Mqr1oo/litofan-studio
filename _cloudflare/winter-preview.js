@@ -72,51 +72,64 @@ function winterDemo(canvas) {
 function createWinterPreview(canvas) {
   const gl = canvas.getContext("webgl", { alpha: true, antialias: true, premultipliedAlpha: false });
   if (!gl) return null;
+  const high = gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT).precision > 0;
+  const precision = high ? "highp" : "mediump";
   const vertex = `
     attribute vec3 pos;
     attribute vec3 normal;
-    attribute float tone;
+    attribute vec2 uv;
     uniform vec2 projection;
     uniform vec2 rotation;
     uniform float tilt;
     varying mediump vec3 vNormal;
     varying mediump vec3 vLocal;
-    varying mediump float vTone;
-    varying mediump float vFace;
+    varying ${precision} vec2 vUV;
     void main() {
       float c=rotation.x,s=rotation.y,t=sin(tilt),k=cos(tilt);
       vec3 p=vec3(c*pos.x-s*pos.y,s*pos.x+c*pos.y,pos.z-67.5);
       gl_Position=vec4(p.x*projection.x,(k*p.z+t*p.y)*projection.y,(k*p.y-t*p.z)/170.0,1.0);
       vNormal=vec3(c*normal.x-s*normal.y,s*normal.x+c*normal.y,normal.z);
       vLocal=pos;
-      vFace=max(0.0,-p.y/max(1.0,length(p.xy)));
-      vTone=tone;
+      vUV=uv;
     }`;
   const fragment = `
-    precision mediump float;
+    precision ${precision} float;
     varying mediump vec3 vNormal;
     varying mediump vec3 vLocal;
-    varying mediump float vTone;
-    varying mediump float vFace;
+    varying ${precision} vec2 vUV;
     uniform int surface;
     uniform bool lit;
     uniform sampler2D engraving;
+    uniform sampler2D picture;
+    uniform vec2 texel;
+    uniform vec3 walls;
+    uniform vec2 levels;
+    float wall(vec2 uv) {
+      vec3 rgb=texture2D(picture,vec2(fract(uv.x),clamp(uv.y,0.0,1.0))).rgb;
+      float tone=clamp((dot(rgb,vec3(.2126,.7152,.0722))-.5)*levels.x+.5+levels.y,0.0,1.0);
+      return tone<.5 ? mix(walls.z,walls.y,2.0*tone) : mix(walls.y,walls.x,2.0*tone-1.0);
+    }
     void main() {
       vec3 n=normalize(vNormal);
-      float key=max(0.0,dot(n,normalize(vec3(-.44,-.7,.62))));
-      float fill=max(0.0,dot(n,normalize(vec3(.75,.11,.44))));
+      vec3 keyDir=normalize(vec3(-.44,-.7,.62));
+      vec3 fillDir=normalize(vec3(.75,-.22,.44));
       vec3 result;
       if (surface==0) {
-        float distanceToRim=min(vLocal.z-10.0,130.0-vLocal.z);
-        float depth=.9+1.8*(1.0-vTone)+1.2*(1.0-smoothstep(0.0,7.2,distanceToRim));
-        float light=pow(.45,.46*depth/(.69+.31*vFace));
-        result=lit ? mix(vec3(.21,.135,.083),vec3(1.0,.925,.76),light)*(.85+.30*key+.12*fill) : vec3(.73+.24*key+.07*fill);
+        float depth=wall(vUV);
+        float side=(wall(vUV+vec2(texel.x,0.0))-wall(vUV-vec2(texel.x,0.0)))/(640.8*texel.x);
+        float down=(wall(vUV+vec2(0.0,texel.y))-wall(vUV-vec2(0.0,texel.y)))/(240.0*texel.y);
+        vec3 relief=normalize(n-clamp(side,-2.0,2.0)*vec3(-n.y,n.x,0.0)+vec3(0.0,0.0,clamp(down,-2.0,2.0)));
+        float key=max(0.0,dot(relief,keyDir)), fill=max(0.0,dot(relief,fillDir));
+        float facing=max(0.0,-n.y);
+        float transmission=exp(-1.26*depth/(.84+.16*facing));
+        float light=clamp((transmission-.065)/.253,0.0,1.0);
+        float rim=smoothstep(0.0,3.0,min(vLocal.z-10.0,130.0-vLocal.z));
+        result=lit ? mix(vec3(.30,.205,.135),vec3(1.0,.95,.81),light)*(.88+.12*key+.045*fill)*(.94+.06*rim)
+                   : vec3(.90,.896,.88)*(.53+.45*key+.11*fill);
       } else {
-        result=vec3(.09)*(.48+.85*key+.24*fill);
-        if (surface==2) {
-          float carved=texture2D(engraving,vLocal.xy/84.0+.5).a;
-          result*=1.0-.52*carved;
-        }
+        float key=max(0.0,dot(n,keyDir)), fill=max(0.0,dot(n,fillDir));
+        result=vec3(.05,.053,.065)+vec3(.115,.12,.128)*(.85*key+.25*fill);
+        if (surface==2) result*=1.0-.52*texture2D(engraving,vLocal.xy/84.0+.5).a;
       }
       gl_FragColor=vec4(result,1.0);
     }`;
@@ -133,20 +146,28 @@ function createWinterPreview(canvas) {
   gl.linkProgram(program);
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);
-  const loc = Object.fromEntries(["projection","rotation","tilt","surface","lit","engraving"]
+  const loc = Object.fromEntries(["projection","rotation","tilt","surface","lit","engraving","picture","texel","walls","levels"]
     .map(name => [name, gl.getUniformLocation(program, name)]));
-  const input = ["pos","normal","tone"].map(name => gl.getAttribLocation(program, name));
+  const input = ["pos","normal","uv"].map(name => gl.getAttribLocation(program, name));
   gl.enable(gl.DEPTH_TEST);
   gl.clearColor(0, 0, 0, 0);
   const stamp = document.createElement("canvas");
   stamp.width = stamp.height = 256;
-  const stampTexture = gl.createTexture();
-  gl.bindTexture(gl.TEXTURE_2D, stampTexture);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-  gl.uniform1i(loc.engraving, 0);
+  function createTexture(unit) {
+    gl.activeTexture(unit);
+    const texture = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return texture;
+  }
+  const stampTexture = createTexture(gl.TEXTURE0);
+  const photoTexture = createTexture(gl.TEXTURE1);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([210,210,210,255]));
+  gl.uniform1i(loc.engraving,0);
+  gl.uniform1i(loc.picture,1);
 
   function stampArt(model) {
     const c = stamp.getContext("2d");
@@ -181,14 +202,15 @@ function createWinterPreview(canvas) {
     }
     c.stroke();
     c.beginPath(); c.lineWidth = 1.2; c.arc(0, 0, 35.6, 0, 2 * Math.PI); c.stroke();
+    gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, stampTexture);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, stamp);
   }
 
-  function geometry(vertices, indices, surface) {
+  function geometry(vertices, indices, surface, usage=gl.STATIC_DRAW) {
     const buffer = gl.createBuffer(), index = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(vertices), gl.STATIC_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER, vertices instanceof Float32Array ? vertices : new Float32Array(vertices), usage);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, index);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(indices), gl.STATIC_DRAW);
     return { buffer, index, count: indices.length, surface };
@@ -203,7 +225,7 @@ function createWinterPreview(canvas) {
       for (let i = 0; i < sides; i++) {
         const angle = i * Math.PI * 2 / sides;
         const x = Math.cos(angle), y = Math.sin(angle);
-        vertices.push(radius * x, radius * y, z, dz / l * x, dz / l * y, -dr / l, 0);
+        vertices.push(radius * x, radius * y, z, dz / l * x, dz / l * y, -dr / l, 0, 0);
         if (ring) {
           const a = i + (ring - 1) * sides, b = (i + 1) % sides + (ring - 1) * sides;
           indices.push(a,b,a+sides,b,b+sides,a+sides);
@@ -215,69 +237,110 @@ function createWinterPreview(canvas) {
   const base = bands([[52.95,0],[54.1,2.1],[55.1,4.7],[54.95,6],[54.3,7.8],[52.93,10]]);
   const opening = bands([[52.93,10],[32,10],[32,0],[52.95,0]]);
   const cap = bands([[54.8,130],[55.1,130.55],[55,131.4],[54.7,132.45],[54.1,134],[53.2,135.4]]);
-  const diskVertices = [0,0,135.4,0,0,1,0], diskIndices = [];
+  const diskVertices = [0,0,135.4,0,0,1,0,0], diskIndices = [];
   for (let i = 0; i < 144; i++) {
     const a = i * Math.PI / 72;
-    diskVertices.push(53.2*Math.cos(a),53.2*Math.sin(a),135.4,0,0,1,0);
+    diskVertices.push(53.2*Math.cos(a),53.2*Math.sin(a),135.4,0,0,1,0,0);
     diskIndices.push(0,1+i,1+(i+1)%144);
   }
   const top = geometry(diskVertices, diskIndices, 2);
-  let outer, current = "fulg", yaw = .1, tilt = .31, lit = true, pending;
+  const columns=256, rows=96, stride=8;
+  const meshData=new Float32Array((columns+1)*rows*stride);
+  const indices=[];
+  for (let r=0; r<rows; r++) {
+    for (let c=0; c<=columns; c++) {
+      const o=(r*(columns+1)+c)*stride;
+      const angle=Math.PI/2+2*Math.PI*c/columns;
+      meshData[o+2]=130-120*r/(rows-1);
+      meshData[o+3]=Math.cos(angle);
+      meshData[o+4]=Math.sin(angle);
+      meshData[o+6]=c/columns;
+      meshData[o+7]=r/(rows-1);
+      if (r<rows-1 && c<columns) {
+        const a=r*(columns+1)+c, b=a+columns+1;
+        indices.push(a,b,a+1,a+1,b,b+1);
+      }
+    }
+  }
+  const outer=geometry(meshData,indices,0,gl.DYNAMIC_DRAW);
+  const sample=document.createElement("canvas");
+  sample.width=columns; sample.height=rows;
+  const sampleCtx=sample.getContext("2d",{willReadFrequently:true});
+  const tones=new Float32Array(columns*rows).fill(.5);
+  const maxTextureSize=gl.getParameter(gl.MAX_TEXTURE_SIZE);
+  let profile={minWall:.9,midWall:1.2,maxWall:1.45,contrast:1,brightness:0};
+  let texelX=1/1068,texelY=1/401;
+  let current="fulg", yaw=.1, tilt=.31, lit=true, pending=false;
   stampArt(current);
+  let cssWidth=canvas.clientWidth, cssHeight=canvas.clientHeight;
 
   function render() {
-    pending = false;
-    const density = Math.min(window.devicePixelRatio || 1, 2);
-    const w = Math.max(1, Math.round(canvas.clientWidth*density));
-    const h = Math.max(1, Math.round(canvas.clientHeight*density));
-    if (canvas.width !== w || canvas.height !== h) { canvas.width=w; canvas.height=h; }
+    pending=false;
+    if (!cssWidth || !cssHeight) return;
+    const density=Math.min(window.devicePixelRatio || 1,3,Math.sqrt(2400000/(cssWidth*cssHeight)));
+    const w=Math.max(1,Math.round(cssWidth*density)), h=Math.max(1,Math.round(cssHeight*density));
+    if (canvas.width!==w || canvas.height!==h) {canvas.width=w; canvas.height=h;}
     gl.viewport(0,0,w,h);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    const scale = Math.min(w/145,h/160);
+    const fittedHeight=12+135.4*Math.abs(Math.cos(tilt))+110.2*Math.abs(Math.sin(tilt));
+    const scale=Math.min(w/132,h/fittedHeight);
     gl.uniform2f(loc.projection,2*scale/w,2*scale/h);
     gl.uniform2f(loc.rotation,Math.cos(yaw),Math.sin(yaw));
     gl.uniform1f(loc.tilt,tilt);
     gl.uniform1i(loc.lit,lit?1:0);
+    gl.uniform3f(loc.walls,profile.minWall,profile.midWall,profile.maxWall);
+    gl.uniform2f(loc.levels,profile.contrast,profile.brightness);
+    gl.uniform2f(loc.texel,texelX,texelY);
     for (const part of [base,opening,cap,top,outer]) {
       if (!part) continue;
       gl.bindBuffer(gl.ARRAY_BUFFER,part.buffer);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,part.index);
       for (let i=0;i<input.length;i++) {
         gl.enableVertexAttribArray(input[i]);
-        gl.vertexAttribPointer(input[i],i===2?1:3,gl.FLOAT,false,28,i*12);
+        gl.vertexAttribPointer(input[i],i===2?2:3,gl.FLOAT,false,stride*4,i*12);
       }
       gl.uniform1i(loc.surface, part.surface);
       gl.drawElements(gl.TRIANGLES,part.count,gl.UNSIGNED_SHORT,0);
     }
   }
   function redraw() { if (!pending) { pending=true; requestAnimationFrame(render); } }
-  function update(picture) {
-    const columns=288, rows=113, vertices=[], indices=[];
-    const pixels=picture.getContext("2d").getImageData(0,0,picture.width,picture.height).data;
-    const values=Array.from({ length: rows }, (_, r) => Array.from({ length: columns }, (_, c) => {
-      const x=Math.floor(c*picture.width/columns), y=Math.round(r*(picture.height-1)/(rows-1));
-      const i=(y*picture.width+x)*4;
-      const tone=(.2126*pixels[i]+.7152*pixels[i+1]+.0722*pixels[i+2])/255;
-      const radius=50.9+(1-tone)*1.8;
-      const angle=Math.PI/2+c*2*Math.PI/columns;
-      return [radius*Math.cos(angle),radius*Math.sin(angle),130-r*120/(rows-1),tone];
-    }));
-    for (let r=0;r<rows;r++) {
-      for (let c=0;c<columns;c++) {
-        const next=(c+1)%columns, previous=(c+columns-1)%columns;
-        const a=values[r][previous],b=values[r][next],d=values[Math.min(rows-1,r+1)][c],e=values[Math.max(0,r-1)][c];
-        const u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]], v=[e[0]-d[0],e[1]-d[1],e[2]-d[2]];
-        const n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
-        const [x,y,z,tone]=values[r][c], length=Math.hypot(...n);
-        vertices.push(x,y,z,n[0]/length,n[1]/length,n[2]/length,tone);
-        if (r<rows-1) {
-          const a=r*columns+c,b=r*columns+next;
-          indices.push(a,a+columns,b,b,a+columns,b+columns);
-        }
+  function updateRadius() {
+    const {minWall,midWall,maxWall,contrast,brightness}=profile;
+    for (let r=0; r<rows; r++) {
+      for (let c=0; c<=columns; c++) {
+        const tone=Math.max(0,Math.min(1,(tones[r*columns+c%columns]-.5)*contrast+.5+brightness));
+        const wall=tone<.5 ? maxWall+(midWall-maxWall)*tone*2 : midWall+(minWall-midWall)*(tone*2-1);
+        const o=(r*(columns+1)+c)*stride;
+        meshData[o]=(50+wall)*meshData[o+3];
+        meshData[o+1]=(50+wall)*meshData[o+4];
       }
     }
-    if (outer) { gl.deleteBuffer(outer.buffer); gl.deleteBuffer(outer.index); }
-    outer=geometry(vertices,indices,0);
+    gl.bindBuffer(gl.ARRAY_BUFFER,outer.buffer);
+    gl.bufferSubData(gl.ARRAY_BUFFER,0,meshData);
+  }
+
+  function update(picture) {
+    if (!picture.width || !picture.height) return;
+    let source=picture;
+    if (Math.max(picture.width,picture.height)>maxTextureSize) {
+      const ratio=maxTextureSize/Math.max(picture.width,picture.height);
+      source=document.createElement("canvas");
+      source.width=Math.max(1,Math.round(picture.width*ratio));
+      source.height=Math.max(1,Math.round(picture.height*ratio));
+      source.getContext("2d").drawImage(picture,0,0,source.width,source.height);
+    }
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D,photoTexture);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,source);
+    texelX=Math.max(1/source.width,.18/320.4);
+    texelY=Math.max(1/source.height,.18/120);
+    sampleCtx.drawImage(source,0,0,columns,rows);
+    const pixels=sampleCtx.getImageData(0,0,columns,rows).data;
+    for (let i=0; i<tones.length; i++) {
+      const p=i*4;
+      tones[i]=(.2126*pixels[p]+.7152*pixels[p+1]+.0722*pixels[p+2])/255;
+    }
+    updateRadius();
     redraw();
   }
 
@@ -286,14 +349,20 @@ function createWinterPreview(canvas) {
     if (event.button!==0 || drag) return;
     drag={id:event.pointerId,x:event.clientX,y:event.clientY};
     canvas.setPointerCapture(event.pointerId);
+    event.preventDefault();
   });
   canvas.addEventListener("pointermove",event=>{
     if (event.pointerId!==drag?.id) return;
-    yaw+=(event.clientX-drag.x)*.012;
-    tilt=Math.max(-1.32,Math.min(1.4,tilt+(event.clientY-drag.y)*.009));
+    yaw+=(event.clientX-drag.x)*Math.PI*2/Math.max(180,cssWidth*.94);
+    tilt=Math.max(-1.32,Math.min(1.4,tilt+(event.clientY-drag.y)*Math.PI/Math.max(200,cssHeight)));
     drag.x=event.clientX; drag.y=event.clientY; redraw();
   });
-  canvas.addEventListener("lostpointercapture",()=>{drag=undefined;});
+  function endDrag(event) {
+    if (event.pointerId===drag?.id) drag=undefined;
+  }
+  canvas.addEventListener("pointerup",endDrag);
+  canvas.addEventListener("pointercancel",endDrag);
+  canvas.addEventListener("lostpointercapture",endDrag);
   canvas.addEventListener("keydown",event=>{
     if (event.key==="ArrowLeft") yaw-=.15;
     else if (event.key==="ArrowRight") yaw+=.15;
@@ -302,9 +371,21 @@ function createWinterPreview(canvas) {
     else return;
     event.preventDefault(); redraw();
   });
-  new ResizeObserver(redraw).observe(canvas);
+  new ResizeObserver(([entry])=>{
+    cssWidth=entry.contentRect.width;
+    cssHeight=entry.contentRect.height;
+    redraw();
+  }).observe(canvas);
   return {
     update,
+    setProfile({minWall=.9,midWall=1.2,maxWall=2,contrast=1,brightness=0}={}) {
+      if (![minWall,midWall,maxWall,contrast,brightness].every(Number.isFinite)) return;
+      minWall=Math.max(.9,Math.min(1.5,minWall));
+      maxWall=Math.max(minWall,Math.min(1.5,maxWall));
+      midWall=Math.max(minWall,Math.min(maxWall,midWall));
+      profile={minWall,midWall,maxWall,contrast,brightness};
+      updateRadius(); redraw();
+    },
     setModel(value) { current=value; stampArt(value); redraw(); },
     setLit(active) { lit=active; redraw(); },
     viewBase(active) { tilt=active?-1.26:.31; redraw(); },
