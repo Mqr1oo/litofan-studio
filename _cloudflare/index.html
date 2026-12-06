@@ -22,6 +22,7 @@
           <canvas id="flat-view" width="1602" height="602" role="img" aria-label="Previzualizarea fotografiilor" hidden></canvas>
         </div>
       </section>
+      <p class="lamp-size">Aprox. 13,5 cm înălțime · Ø 11 cm</p>
       <div class="quick-actions" id="upload">
         <input type="file" id="photos" accept="image/*" multiple hidden>
         <button class="primary" type="button" id="photo-button">Încarcă pozele tale pentru personalizare</button>
@@ -48,12 +49,26 @@
           <button type="button" class="secondary" id="replace-photos">Schimbă pozele</button>
         </form>
         <p class="message" id="order-message" role="status"></p>
-        <a id="order-link" hidden>Urmărește comanda</a>
+        <div class="order-progress" id="order-progress" hidden>
+          <div class="order-progress-header">
+            <strong id="order-phase"></strong>
+            <span id="order-percent"></span>
+          </div>
+          <div class="order-meter-track"><progress id="order-meter" max="100" aria-label="Progresul trimiterii"></progress></div>
+          <p id="order-remaining"></p>
+        </div>
+        <section class="order-receipt" id="order-receipt" aria-labelledby="receipt-title" hidden>
+          <span class="receipt-check" aria-hidden="true">✓</span>
+          <h2 id="receipt-title" tabindex="-1">Comandă trimisă</h2>
+          <p id="receipt-code"></p>
+          <a class="order-track-link" id="order-link">Urmărește comanda</a>
+        </section>
       </div>
     </div>
     <section class="flow-card tracking" id="urmarire" hidden>
       <h2>Comanda ta</h2>
       <p class="message" id="tracking-message" role="status"></p>
+      <p class="tracking-estimate" id="tracking-estimate" hidden></p>
       <ol id="tracking-events"></ol>
     </section>
   </main>

@@ -33,11 +33,30 @@ function createTransport(config) {
     if (url.origin !== endpoint.origin || !url.pathname.startsWith("/storage/v1/object/")) throw Error("Adresă de fișier invalidă.");
     return url.href;
   }
-  async function upload(value, blob, name) {
+  async function upload(value, blob, name, onProgress) {
     const form = new FormData();
     form.append("cacheControl", "0");
     form.append("", blob, name);
-    const reply = await fetch(storage(value), {
+    const reply = onProgress ? await new Promise((resolve,reject)=>{
+      const xhr=new XMLHttpRequest();
+      xhr.open("PUT",storage(value));
+      xhr.setRequestHeader("apikey",config.publishableKey);
+      xhr.setRequestHeader("x-upsert","false");
+      xhr.timeout=180000;
+      xhr.upload.onprogress=event=>{if(event.lengthComputable) onProgress(event.loaded,event.total);};
+      const fail=()=>reject(Error("Încărcarea a fost întreruptă. Poți relua trimiterea."));
+      xhr.onerror=xhr.ontimeout=xhr.onabort=fail;
+      xhr.onload=()=>{
+        try {if(xhr.responseURL) storage(xhr.responseURL);}
+        catch {return fail();}
+        resolve({
+          ok:xhr.status>=200&&xhr.status<300,
+          status:xhr.status,
+          json:async()=>JSON.parse(xhr.responseText)
+        });
+      };
+      xhr.send(form);
+    }) : await fetch(storage(value), {
       method: "PUT", headers: { apikey: config.publishableKey, "x-upsert": "false" }, body: form,
       credentials: "omit", redirect: "error", referrerPolicy: "no-referrer"
     });

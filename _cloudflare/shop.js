@@ -284,6 +284,34 @@ window.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  function beginPhase(label, determinate=false) {
+    const start=performance.now();
+    const meter=$("order-meter");
+    $("order-progress").hidden=false;
+    $("order-phase").textContent=label;
+    $("order-message").textContent=label;
+    $("order-message").classList.add("sr-only");
+    $("order-percent").textContent="";
+    $("order-remaining").textContent="";
+    if(determinate) meter.value=0;
+    else meter.removeAttribute("value");
+    return (done,total=100)=>{
+      if(total<=0) return;
+      const fraction=Math.min(1,Math.max(0,done/total));
+      const elapsed=(performance.now()-start)/1000;
+      const seconds=fraction>0?elapsed*(1-fraction)/fraction:Infinity;
+      const number=Math.floor(fraction*100);
+      meter.value=number;
+      $("order-percent").textContent=number+"%";
+      $("order-remaining").textContent=elapsed>1.2&&fraction>.05&&fraction<.95&&seconds<180
+        ? (seconds<5?"Mai sunt câteva secunde":"Aproximativ "+Math.max(5,Math.round(seconds/5)*5)+" secunde") : "";
+    };
+  }
+  function finishPhase() {
+    $("order-progress").hidden=true;
+    $("order-message").classList.remove("sr-only");
+  }
+
   $("order-form").addEventListener("input",()=>{if (!busy) pending=undefined;});
   $("order-form").addEventListener("submit",async event=>{
     event.preventDefault();
@@ -302,12 +330,12 @@ window.addEventListener("DOMContentLoaded", () => {
           frame=0;
           compose(photos);
         }
-        $("order-message").textContent="Generez modelul pe dispozitivul tău…";
+        const report=beginPhase("Generez modelul pe dispozitivul tău",true);
         const data=context.getImageData(0,0,flat.width,flat.height);
         const artwork=await exchangeMesh({pixels:data.data.buffer,width:data.width,height:data.height},
-          percent=>{$("order-message").textContent="Generez modelul · "+percent+"%";});
+          percent=>report(percent));
         if (!challenge) {
-          $("order-message").textContent="Verific comanda…";
+          beginPhase("Verific trimiterea");
           await waitForChallenge();
         }
         const token=[...crypto.getRandomValues(new Uint8Array(32))].map(byte=>byte.toString(16).padStart(2,"0")).join("");
@@ -316,19 +344,23 @@ window.addEventListener("DOMContentLoaded", () => {
           originals:[],format:"stl_gzip",challenge};
         pending={request,artwork};
       }
-      $("order-message").textContent="Trimit comanda…";
+      beginPhase("Pregătesc încărcarea");
       const {request,artwork}=pending;
       const result=await transport.api("reserve",request);
       if (!result.submitted) {
-        await transport.upload(result.artwork,artwork,"abajur.stl.gz");
+        await transport.upload(result.artwork,artwork,"abajur.stl.gz",beginPhase("Încarc modelul 3D",true));
+        beginPhase("Confirm primirea comenzii");
         await transport.api("finalize",{id:request.id,token:request.token});
       }
       const link=$("order-link");
       link.href="#comanda="+request.id+"."+request.token;
-      link.hidden=false;
+      finishPhase();
+      $("receipt-code").textContent="LTF-"+request.id.slice(0,8).toUpperCase();
+      $("order-receipt").hidden=false;
+      $("receipt-title").focus();
       $("order-form").hidden=true;
       $("photo-adjustment").hidden=true;
-      $("order-message").textContent="Comandă trimisă.";
+      $("order-message").textContent="";
       pending=undefined;
       challenge="";
     } catch (error) {
@@ -337,6 +369,7 @@ window.addEventListener("DOMContentLoaded", () => {
         challenge="";
         if (widget!==undefined) window.turnstile.reset(widget);
       }
+      finishPhase();
       $("order-message").textContent=error.message;
     } finally {
       busy=false;
@@ -354,6 +387,12 @@ window.addEventListener("DOMContentLoaded", () => {
       const result=await transport.api("track",active);
       if (active!==tracking) return;
       $("tracking-message").textContent=winterStatuses[result.status];
+      const estimate=$("tracking-estimate");
+      estimate.hidden=!result.estimatedDate || ["completed","cancelled","ready"].includes(result.status);
+      if(!estimate.hidden) {
+        const day=new Intl.DateTimeFormat("ro-RO",{dateStyle:"long",timeZone:"UTC"});
+        estimate.textContent="Termen estimat de pregătire · "+day.format(new Date(result.estimatedDate+"T12:00:00Z"));
+      }
       $("tracking-events").replaceChildren(...result.timeline.map(entry=>{
         const el=document.createElement("li");
         el.textContent=winterStatuses[entry.status]+" · "+formatDate.format(new Date(entry.created_at));
@@ -375,6 +414,7 @@ window.addEventListener("DOMContentLoaded", () => {
     if (!match || !transport) return;
     tracking={id:match[1],token:match[2]};
     $("tracking-message").textContent="Verific statusul…";
+    $("tracking-estimate").hidden=true;
     $("tracking-events").replaceChildren();
     refreshTracking();
     trackerTimer=setInterval(()=>{if (!document.hidden) refreshTracking();},15000);
